@@ -15,6 +15,7 @@ from src.repository import (
     get_tokens_with_correction_candidates,
     insert_token_correction,
     mark_token_reviewed,
+    exclude_token,
 )
 
 
@@ -746,6 +747,10 @@ def main():
         print(
             "[s] skip for now"
         )
+        
+        print(
+            "[d] exclude OCR artifact"
+        )
 
         print(
             "[q] save and quit"
@@ -954,6 +959,39 @@ def main():
                     "No single machine suggestion "
                     "is available."
                 )
+            
+            # -------------------------------------------------
+            # d when excluding OCR processing on document
+            # artifacts
+            # -------------------------------------------------
+            
+            case "d":
+
+                confirm = input(
+                    "Exclude this token from analysis? [y/n] > "
+                ).strip().casefold()
+
+                if confirm == "y":
+
+                    with get_connection() as connection:
+
+                        exclude_token(
+                            connection,
+                            token_id=candidate["token_id"],
+                        )
+
+                        connection.commit()
+
+                    print(
+                        f"Excluded token: "
+                        f"{candidate['token']!r}"
+                    )
+
+                else:
+
+                    print(
+                        "Exclusion cancelled."
+                    )
 
             # -------------------------------------------------
             # Invalid command

@@ -679,4 +679,6 @@ LEFT JOIN report r
 
 LEFT JOIN token_correction c
     ON c.token_id = t.token_id
-    AND c.accepted = TRUE;
+    AND c.accepted = TRUE
+
+WHERE t.is_excluded = FALSE;

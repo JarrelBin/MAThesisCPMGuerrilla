@@ -1356,3 +1356,28 @@ def get_tokens_for_contextual_review(
         )
 
         return cursor.fetchall()
+        
+def exclude_token(
+    connection,
+    *,
+    token_id: int,
+):
+    """
+    Exclude an incorrectly detected OCR token
+    from downstream analysis.
+
+    The raw OCR token remains permanently stored.
+    """
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            UPDATE token
+            SET
+                is_excluded = TRUE,
+                exclusion_reason = 'ocr_artifact',
+                correction_reviewed = TRUE
+            WHERE token_id = %s;
+            """,
+            (token_id,),
+        )
