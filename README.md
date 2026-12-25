@@ -102,3 +102,11 @@ python -m scripts.segment_reports --source-file 1
 python -m scripts.ingest_ocr --source-file 1 --all
 
 python -m scripts.review_corrections
+
+SELECT get_report_tokens(1);
+
+\copy (
+    SELECT *
+    FROM get_report_tokens(1, 'personalities')
+) TO 'report_1_personalities.csv'
+WITH (FORMAT CSV, HEADER TRUE);
