@@ -141,7 +141,13 @@ def has_vision_evidence(token_id, suggestion):
 
 def load_saved_qwen_jobs(source_file_id, page_number, max_pages):
     """Load persisted, unreviewed text proposals in physical page order."""
-    filters = ["cc.method='qwen'", "t.correction_reviewed=FALSE", "cc.suggested_token IS NOT NULL"]
+    filters = [
+        "cc.method='qwen'",
+        "t.correction_reviewed=FALSE",
+        "t.is_excluded=FALSE",
+        "o.is_active=TRUE",
+        "cc.suggested_token IS NOT NULL",
+    ]
     params = []
     if source_file_id is not None:
         filters.append('p.source_file_id=%s'); params.append(source_file_id)
