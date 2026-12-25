@@ -1176,7 +1176,10 @@ def get_tokens_with_correction_candidates(
 
                 p.page_id,
                 p.source_page_number,
-                p.image_path,
+                COALESCE(
+                    o.input_image_path,
+                    p.image_path
+                ) AS image_path,
 
                 r.confidence AS ocr_confidence,
 
@@ -1201,6 +1204,8 @@ def get_tokens_with_correction_candidates(
 
             WHERE
                 t.correction_reviewed = FALSE
+                AND t.is_excluded = FALSE
+                AND o.is_active = TRUE
 
             ORDER BY
                 p.corpus_page_number,
@@ -1228,7 +1233,7 @@ def get_token_context(
             """
             WITH target AS (
                 SELECT
-                    p.page_id,
+                    r.ocr_run_id,
                     t.position_in_page
 
                 FROM token t
@@ -1239,10 +1244,9 @@ def get_token_context(
                 JOIN ocr_run o
                     ON r.ocr_run_id = o.ocr_run_id
 
-                JOIN page p
-                    ON o.page_id = p.page_id
-
-                WHERE t.token_id = %s
+                WHERE
+                    t.token_id = %s
+                    AND o.is_active = TRUE
             )
 
             SELECT
@@ -1255,16 +1259,12 @@ def get_token_context(
             JOIN ocr_region r
                 ON t.region_id = r.region_id
 
-            JOIN ocr_run o
-                ON r.ocr_run_id = o.ocr_run_id
-
-            JOIN page p
-                ON o.page_id = p.page_id
-
             CROSS JOIN target x
 
             WHERE
-                p.page_id = x.page_id
+                r.ocr_run_id = x.ocr_run_id
+
+                AND t.is_excluded = FALSE
 
                 AND t.token_type != 'punctuation'
 
@@ -1275,7 +1275,8 @@ def get_token_context(
                         x.position_in_page + %s
 
             ORDER BY
-                t.position_in_page;
+                t.position_in_page,
+                t.token_id;
             """,
             (
                 token_id,
@@ -1335,6 +1336,10 @@ def get_tokens_for_contextual_review(
 
         WHERE
             t.correction_reviewed = FALSE
+            
+            AND t.is_excluded = FALSE
+
+            AND o.is_active = TRUE
 
             AND NOT (
                 p.page_type = 'sketch'

@@ -34,10 +34,19 @@ def get_database_frequency_map(connection) -> Counter:
     """Corpus-wide counts, including already-reviewed tokens."""
     with connection.cursor() as cursor:
         cursor.execute("""
-            SELECT LOWER(raw_token), COUNT(*)
-            FROM token
-            WHERE token_type = 'word'
-            GROUP BY LOWER(raw_token)
+            SELECT
+                LOWER(t.raw_token),
+                COUNT(*)
+            FROM token t
+            JOIN ocr_region r
+                ON t.region_id = r.region_id
+            JOIN ocr_run o
+                ON r.ocr_run_id = o.ocr_run_id
+            WHERE
+                t.token_type = 'word'
+                AND t.is_excluded = FALSE
+                AND o.is_active = TRUE
+            GROUP BY LOWER(t.raw_token);
         """)
         return Counter(dict(cursor.fetchall()))
 
@@ -70,23 +79,30 @@ def get_correction_candidates(
                     p.page_id, p.source_file_id, p.source_page_number, p.image_path,
                     t.x_min, t.y_min, t.x_max, t.y_max,
                     LAG(t.raw_token, 2) OVER (
-                        PARTITION BY p.page_id ORDER BY t.position_in_page
+                        PARTITION BY o.ocr_run_id
+                        ORDER BY t.position_in_page, t.token_id
                     ) AS before_2,
                     LAG(t.raw_token, 1) OVER (
-                        PARTITION BY p.page_id ORDER BY t.position_in_page
+                        PARTITION BY o.ocr_run_id
+                        ORDER BY t.position_in_page, t.token_id
                     ) AS before_1,
                     LEAD(t.raw_token, 1) OVER (
-                        PARTITION BY p.page_id ORDER BY t.position_in_page
+                        PARTITION BY o.ocr_run_id
+                        ORDER BY t.position_in_page, t.token_id
                     ) AS after_1,
                     LEAD(t.raw_token, 2) OVER (
-                        PARTITION BY p.page_id ORDER BY t.position_in_page
+                        PARTITION BY o.ocr_run_id
+                        ORDER BY t.position_in_page, t.token_id
                     ) AS after_2
                 FROM token t
                 JOIN ocr_region r ON r.region_id = t.region_id
                 JOIN ocr_run o ON o.ocr_run_id = r.ocr_run_id
                 JOIN page p ON p.page_id = o.page_id
-                WHERE t.token_type = 'word'
-                AND p.page_type IS DISTINCT FROM 'sketch'
+                WHERE
+                    t.token_type = 'word'
+                    AND t.is_excluded = FALSE
+                    AND o.is_active = TRUE
+                    AND p.page_type IS DISTINCT FROM 'sketch'
             )
             SELECT token_id, raw_token, confidence, source_page_number,
                    position_in_page, page_id, image_path,
